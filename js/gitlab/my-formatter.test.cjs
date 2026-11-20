@@ -1,0 +1,260 @@
+// Run: node js/gitlab/my-formatter.test.cjs
+const assert = require('node:assert');
+const { pads } = require('./my-formatter.user.js');
+
+/** Applies the computed gaps to the text, like the DOM glue does. */
+function render(src, lang, features) {
+	const lines = src.split('\n');
+	for (const p of pads(lines, lang, features)) lines[p.line] = lines[p.line].slice(0, p.at) + ' '.repeat(p.n) + lines[p.line].slice(p.at).replace(/^ +/, '');
+	return lines.join('\n');
+}
+
+const cases = {
+	'interface method, hunk header supplies `interface {`': [
+		`type UserRepo interface {
+    FindUser(ctx context.Context, project, internalID string) (*User, error)
+    FindUsersByContactLink(
+        ctx context.Context,
+        project string,
+        field string,
+        linkPrefix string,
+        afterInternalID string,
+        limit int,
+    ) ([]User, error)
+}`,
+		`type UserRepo interface {
+    FindUser(ctx context.Context, project, internalID string) (*User, error)
+    FindUsersByContactLink(
+        ctx             context.Context,
+        project         string,
+        field           string,
+        linkPrefix      string,
+        afterInternalID string,
+        limit           int,
+    ) ([]User, error)
+}`,
+	],
+	'method with receiver': [
+		`func (r *userRepo) FindUsersByContactLink(
+    ctx context.Context,
+    project string,
+    limit int,
+) ([]User, error) {
+    err := r.db.WithContext(ctx).
+        Where(
+            "a = ? AND b > ?",
+            project,
+        )
+}`,
+		`func (r *userRepo) FindUsersByContactLink(
+    ctx     context.Context,
+    project string,
+    limit   int,
+) ([]User, error) {
+    err := r.db.WithContext(ctx).
+        Where(
+            "a = ? AND b > ?",
+            project,
+        )
+}`,
+	],
+	'go: function literal passed as an argument': [
+		`app := fx.New(
+    fx.Invoke(func(
+        lc fx.Lifecycle,
+        userRepo repositories.UserRepository,
+        metrics *prometheus.ConsumedEventsMetrics,
+    ) {
+    }),
+)`,
+		`app := fx.New(
+    fx.Invoke(func(
+        lc       fx.Lifecycle,
+        userRepo repositories.UserRepository,
+        metrics  *prometheus.ConsumedEventsMetrics,
+    ) {
+    }),
+)`,
+	],
+	'php: closure': [
+		`$f = function (
+    int $id,
+    ?DateTime $createdAt,
+) use ($x) {
+};`,
+		`$f = function (
+    int       $id,
+    ?DateTime $createdAt,
+) use ($x) {
+};`,
+	],
+	'single-line signature is untouched': [
+		`func f(ctx context.Context, a, b int, rest ...string) error {`,
+		`func f(ctx context.Context, a, b int, rest ...string) error {`,
+	],
+	'grouped names, variadic, generics, comment splits': [
+		`func f(
+    a, b int,
+    cc []string,
+    // note
+    ddd ...any,
+    e List[int],
+) {`,
+		`func f(
+    a, b int,
+    cc   []string,
+    // note
+    ddd ...any,
+    e   List[int],
+) {`,
+	],
+	'php: names align after types and modifiers': [
+		`<?php
+function f(
+    int $id,
+    string $name,
+    ?DateTime $createdAt = null,
+) {`,
+		`<?php
+function f(
+    int       $id,
+    string    $name,
+    ?DateTime $createdAt = null,
+) {`,
+	],
+	'php: constructor promotion, untyped, blank line splits': [
+		`public function __construct(
+    private readonly int $id,
+    string $name,
+    $raw,
+
+    int $a,
+    ?string $bb
+) {`,
+		`public function __construct(
+    private readonly int $id,
+    string               $name,
+                         $raw,
+
+    int     $a,
+    ?string $bb
+) {`,
+	],
+	'php: single-line signature and abstract method are untouched': [
+		`function f(int $a, string $b) {
+abstract public function g(int $a);`,
+		`function f(int $a, string $b) {
+abstract public function g(int $a);`,
+	],
+};
+
+const assignmentCases = {
+	'go: =, := and += are right-aligned': ['go', [
+		`a := 1
+b = 2
+c += 3`,
+		`a := 1
+b  = 2
+c += 3`,
+	]],
+	'go: long selectors, blank line splits': ['go', [
+		`var msg asyncapi.Message
+msg.Payload.EventId = "event-1"
+msg.Payload.Payload.UserExternalId = userID
+
+msg.A = 1
+msg.Long = 2
+return msg`,
+		`var msg asyncapi.Message
+msg.Payload.EventId                = "event-1"
+msg.Payload.Payload.UserExternalId = userID
+
+msg.A    = 1
+msg.Long = 2
+return msg`,
+	]],
+	'go: a multi-line call may start on an assignment line': ['go', [
+		`expiresAt := time.Now().Unix()
+claims := jwt.MapClaims(req.Payload)
+claims["exp"] = expiresAt
+token, err := jwt.NewWithClaims(jwt.SigningMethodHS256,`,
+		`expiresAt    := time.Now().Unix()
+claims       := jwt.MapClaims(req.Payload)
+claims["exp"] = expiresAt
+token, err   := jwt.NewWithClaims(jwt.SigningMethodHS256,`,
+	]],
+	'go: comparisons, comments and `if x :=` are not assignments': ['go', [
+		`if a == b {
+// x = 1
+if y := f(); y != 0 {
+z <= 1`,
+		`if a == b {
+// x = 1
+if y := f(); y != 0 {
+z <= 1`,
+	]],
+	'php: =, .= and ??=': ['php', [
+		`$a = 1;
+$this->name .= 2;
+$bb ??= 3;`,
+		`$a           = 1;
+$this->name .= 2;
+$bb        ??= 3;`,
+	]],
+	'php: array keys and parameter defaults are not assignments': ['php', [
+		`'a' => 1,
+$long = null,
+$x => 2`,
+		`'a' => 1,
+$long = null,
+$x => 2`,
+	]],
+	'other languages are left alone': ['py', [
+		`a = 1
+bbb = 2`,
+		`a = 1
+bbb = 2`,
+	]],
+};
+
+for (const [name, [input, expected]] of Object.entries(cases)) {
+	assert.strictEqual(render(input), expected, name);
+	console.log('ok -', name);
+}
+
+for (const [name, [lang, [input, expected]]] of Object.entries(assignmentCases)) {
+	assert.strictEqual(render(input, lang), expected, name);
+	console.log('ok -', name);
+}
+
+const both = `func f(
+    a int,
+    bbb string,
+) {
+    x := 1
+    yyy = 2`;
+const features = {
+	'both on': [{ parameters: true, assignments: true }, `func f(
+    a   int,
+    bbb string,
+) {
+    x  := 1
+    yyy = 2`],
+	'parameters only': [{ parameters: true, assignments: false }, `func f(
+    a   int,
+    bbb string,
+) {
+    x := 1
+    yyy = 2`],
+	'assignments only': [{ parameters: false, assignments: true }, `func f(
+    a int,
+    bbb string,
+) {
+    x  := 1
+    yyy = 2`],
+	'both off': [{ parameters: false, assignments: false }, both],
+};
+for (const [name, [flags, expected]] of Object.entries(features)) {
+	assert.strictEqual(render(both, 'go', flags), expected, name);
+	console.log('ok - features:', name);
+}

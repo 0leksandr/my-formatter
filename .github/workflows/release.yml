@@ -1,0 +1,62 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version from tag
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
+      - name: Userscript test
+        run: node js/gitlab/my-formatter.test.cjs
+
+      - name: Go tests
+        run: ./gradlew test -PreleaseVersion="$VERSION"
+
+      - name: Build plugin
+        run: ./gradlew buildPlugin -PreleaseVersion="$VERSION"
+
+      # The IDE reads this file from a custom plugin repository and updates the plugin by itself.
+      - name: Plugin repository descriptor
+        run: |
+          cat > updatePlugins.xml <<EOF
+          <plugins>
+            <plugin id="com.nezhraba.myformatter" url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/my-formatter-${VERSION}.zip" version="${VERSION}">
+              <idea-version since-build="262"/>
+              <name>My Formatter</name>
+              <description>Display-only formatting of Go and PHP code using inlays.</description>
+            </plugin>
+          </plugins>
+          EOF
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "build/distributions/my-formatter-${VERSION}.zip" \
+            updatePlugins.xml \
+            js/gitlab/my-formatter.user.js \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes

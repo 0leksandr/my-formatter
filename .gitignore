@@ -1,0 +1,8 @@
+.tools/
+.tmp/
+.gradle/
+.gradle-home/
+.kotlin/
+build/
+.idea/
+.intellijPlatform/

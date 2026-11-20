@@ -1,0 +1,23 @@
+package myformatter
+
+import com.intellij.openapi.editor.Document
+import com.intellij.openapi.fileTypes.FileType
+import com.intellij.openapi.project.Project
+import com.intellij.psi.PsiFile
+import com.intellij.psi.PsiFileFactory
+import com.jetbrains.php.lang.PhpFileType
+import com.jetbrains.php.lang.PhpLanguage
+import com.jetbrains.php.lang.psi.PhpFile
+
+class PhpSupport : LanguageSupport {
+    override fun isFile(file: PsiFile) = file is PhpFile
+
+    override fun isFileType(fileType: FileType) = fileType == PhpFileType.INSTANCE
+
+    override fun createDetached(project: Project, text: String): PsiFile =
+        PsiFileFactory.getInstance(project).createFileFromText("diff.php", PhpLanguage.INSTANCE, text)
+
+    override fun collectParameters(file: PsiFile, document: Document) = PhpParamCollector.collect(file, document)
+
+    override fun collectAssignments(file: PsiFile, document: Document) = PhpAssignmentCollector.collect(file, document)
+}

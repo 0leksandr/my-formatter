@@ -1,0 +1,5 @@
+<idea-plugin>
+    <extensions defaultExtensionNs="com.nezhraba.myformatter">
+        <languageSupport implementation="myformatter.GoSupport"/>
+    </extensions>
+</idea-plugin>
