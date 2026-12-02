@@ -8,6 +8,9 @@ import com.intellij.psi.PsiFile
 
 /** Everything the formatter needs to know about one language; registered by that language's optional plugin config. */
 interface LanguageSupport {
+    /** The language's name as shown to the user, e.g. in [SupportedLanguagesActivity]'s bubble. */
+    val displayName: String
+
     fun isFile(file: PsiFile): Boolean
 
     fun isFileType(fileType: FileType): Boolean

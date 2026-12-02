@@ -2,10 +2,11 @@
     <id>com.nezhraba.myformatter</id>
     <name>My Formatter</name>
     <vendor>nezhraba</vendor>
-    <description>Display-only formatting of Go and PHP code using inlays.</description>
+    <description>Display-only formatting of Go, PHP and shell code using inlays.</description>
     <depends>com.intellij.modules.platform</depends>
     <depends optional="true" config-file="go.xml">org.jetbrains.plugins.go</depends>
     <depends optional="true" config-file="php.xml">com.jetbrains.php</depends>
+    <depends optional="true" config-file="sh.xml">com.jetbrains.sh</depends>
 
     <applicationListeners>
         <listener class="myformatter.UnloadListener"
@@ -22,7 +23,7 @@
         <applicationConfigurable parentId="tools" id="com.nezhraba.myformatter.settings" displayName="My Formatter"
                                  instance="myformatter.FormatterConfigurable"/>
         <editorFactoryListener implementation="myformatter.FormatterEditorFactoryListener"/>
-        <postStartupActivity implementation="myformatter.MissingLanguageActivity"/>
+        <postStartupActivity implementation="myformatter.SupportedLanguagesActivity"/>
         <postStartupActivity implementation="myformatter.AttachOpenEditorsActivity"/>
         <notificationGroup id="My Formatter" displayType="BALLOON"/>
     </extensions>

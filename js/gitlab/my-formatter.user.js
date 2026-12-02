@@ -28,23 +28,29 @@ const KINDS = [
 ];
 
 // Languages whose assignment statements are aligned; other files in a merge request are left alone.
-const ASSIGN_LANGS = ['go', 'php'];
+const ASSIGN_LANGS = ['go', 'php', 'sh'];
 
 // An assignment line: indent, assignable (no spaces, except after a comma), operator (`=`, `:=`, `+=`, `.=`, `??=`, ...), the rest.
 // Not comparisons (`==`, `<=`, `!=`), `=>` or comments. PHP lines ending with a comma are parameters with a default (see `assignPads`).
 const ASSIGN = /^(\s*)(?!\/\/|\/\*|#)((?:[^\s=!<>(){};:,]|->)+(?:, ?(?:[^\s=!<>(){};:,]|->)+)*) +(:=|(?:\?\?|<<|>>|&\^|[-+*\/%&|^.])?=)(?![=>]) *(.*)$/;
 
+// A shell assignment line: indent, the name (behind `local`/`export`/... and flags, if any), `=` or `+=`, a value. The value
+// must be one word (quotes, `$(...)` and `(...)` arrays allowed), so that, as in the plugin, `A=1 cmd`, `local a=1 b=2` and
+// `local a=1 b` are not assignment statements.
+const SH_ASSIGN = /^(\s*)((?:(?:local|export|readonly|declare|typeset)(?: +-\w+)* +)?[A-Za-z_]\w*(?:\[[^\]]*\])?)(\+?=)((?:"(?:[^"\\]|\\.)*"|'[^']*'|\([^)]*\)|[^\s"'()#])*)(?:\s+#.*)?\s*$/;
+
 /** For consecutive same-indent assignment lines, operators are right-aligned (`:=` over ` =`): [{line, at, n}] like `pads`. */
 function assignPads(lines, lang) {
+	const minGap = lang === 'sh' ? 0 : 1; // shell has no space before `=`; the padding is only displayed
 	const out = [];
 	let run = [];
 	const flush = () => {
 		const w = Math.max(0, ...run.map((r) => r.cell));
-		for (const r of run) out.push({ line: r.line, at: r.indent.length + r.lhs.length, n: w - r.cell + 1 });
+		for (const r of run) out.push({ line: r.line, at: r.indent.length + r.lhs.length, n: w - r.cell + minGap });
 		run = [];
 	};
 	lines.forEach((l, line) => {
-		const m = lang === 'php' && /,\s*$/.test(l) ? null : ASSIGN.exec(l);
+		const m = lang === 'sh' ? SH_ASSIGN.exec(l) : lang === 'php' && /,\s*$/.test(l) ? null : ASSIGN.exec(l);
 		if (!m || (run.length && run[0].indent !== m[1])) flush();
 		if (m) run.push({ line, indent: m[1], lhs: m[2], cell: m[2].length + m[3].length });
 	});
@@ -111,8 +117,11 @@ if (typeof document !== 'undefined') {
 		}
 	};
 
-	/** The language of a diff table, from its file's extension (`go`, `php`, ...). */
-	const detectLang = (tbody) => /\.([^./]+)$/.exec(filePath(tbody) ?? '')?.[1].toLowerCase();
+	/** The language of a diff table, from its file's extension (`go`, `php`, ...); `.bash` and `.zsh` are `sh`. */
+	const detectLang = (tbody) => {
+		const ext = /\.([^./]+)$/.exec(filePath(tbody) ?? '')?.[1].toLowerCase();
+		return ext === 'bash' || ext === 'zsh' ? 'sh' : ext;
+	};
 
 	const alignTable = (tbody) => {
 		// The hunk header ends with the enclosing declaration (e.g. `type X interface {`); it is context for the first rows.

@@ -209,6 +209,52 @@ $x => 2`,
 $long = null,
 $x => 2`,
 	]],
+	'sh: = and += right-aligned, no space before the operator': ['sh', [
+		`a=1
+bbb="x y"
+cc+=3
+arr=(1 2)
+d=$(cmd arg) # comment`,
+		`a  =1
+bbb="x y"
+cc+=3
+arr=(1 2)
+d  =$(cmd arg) # comment`,
+	]],
+	'sh: local, export and declare with flags, groups per indent': ['sh', [
+		`f() {
+  local x=1
+  yy=2
+
+  export zzz=3
+  declare -r w=4
+}`,
+		`f() {
+  local x=1
+  yy     =2
+
+  export zzz  =3
+  declare -r w=4
+}`,
+	]],
+	'sh: a command environment and several assignments end the group': ['sh', [
+		`a=1
+A=1 cmd
+bbb=2
+local x=1 y=2
+cc=3
+local x=1 y
+d=4
+ee=5`,
+		`a=1
+A=1 cmd
+bbb=2
+local x=1 y=2
+cc=3
+local x=1 y
+d =4
+ee=5`,
+	]],
 	'other languages are left alone': ['py', [
 		`a = 1
 bbb = 2`,

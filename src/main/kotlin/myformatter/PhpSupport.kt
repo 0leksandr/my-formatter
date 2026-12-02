@@ -10,6 +10,8 @@ import com.jetbrains.php.lang.PhpLanguage
 import com.jetbrains.php.lang.psi.PhpFile
 
 class PhpSupport : LanguageSupport {
+    override val displayName get() = "PHP"
+
     override fun isFile(file: PsiFile) = file is PhpFile
 
     override fun isFileType(fileType: FileType) = fileType == PhpFileType.INSTANCE

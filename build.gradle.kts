@@ -17,6 +17,7 @@ dependencies {
     intellijPlatform {
         goland("2026.2.4")
         bundledPlugin("org.jetbrains.plugins.go")
+        bundledPlugin("com.jetbrains.sh")
         plugin("com.jetbrains.php", "262.12573.28")
         testFramework(org.jetbrains.intellij.platform.gradle.TestFrameworkType.Platform)
     }

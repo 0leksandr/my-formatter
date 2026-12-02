@@ -10,6 +10,8 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiFileFactory
 
 class GoSupport : LanguageSupport {
+    override val displayName get() = "Go"
+
     override fun isFile(file: PsiFile) = file is GoFile
 
     override fun isFileType(fileType: FileType) = fileType == GoFileType.INSTANCE
