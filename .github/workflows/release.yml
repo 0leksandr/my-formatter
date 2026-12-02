@@ -45,7 +45,7 @@ jobs:
             <plugin id="com.nezhraba.myformatter" url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/my-formatter-${VERSION}.zip" version="${VERSION}">
               <idea-version since-build="262"/>
               <name>My Formatter</name>
-              <description>Display-only formatting of Go and PHP code using inlays.</description>
+              <description>Display-only formatting of Go, PHP and shell code using inlays.</description>
             </plugin>
           </plugins>
           EOF
