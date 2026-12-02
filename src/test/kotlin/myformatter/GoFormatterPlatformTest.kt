@@ -1,8 +1,11 @@
 package myformatter
 
 import com.goide.GoFileType
+import com.intellij.codeInsight.folding.CodeFoldingManager
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.command.undo.UndoManager
 import com.intellij.openapi.editor.Editor
+import com.intellij.openapi.editor.FoldRegion
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.EditorKind
 import com.intellij.openapi.editor.ex.EditorEx
@@ -21,20 +24,7 @@ class GoFormatterPlatformTest : BasePlatformTestCase() {
         "\t".repeat(spaces / 4) + line.substring(spaces / 4 * 4)
     }
 
-    /** Source text with every inlay rendered as that many spaces. */
-    private fun display(editor: Editor = myFixture.editor): String {
-        val inlays = editor.inlayModel
-            .getInlineElementsInRange(0, editor.document.textLength, SpaceRenderer::class.java)
-            .sortedBy { it.offset }
-        val text = editor.document.text
-        val out = StringBuilder()
-        var prev = 0
-        for (inlay in inlays) {
-            out.append(text, prev, inlay.offset).append(" ".repeat(inlay.renderer.cells))
-            prev = inlay.offset
-        }
-        return out.append(text, prev, text.length).toString()
-    }
+    private fun display(editor: Editor = myFixture.editor) = renderedText(editor)
 
     /** Runs collection + calculation + rendering synchronously, without the debounced lifecycle. */
     private fun align(source: String): String {
@@ -474,6 +464,119 @@ class GoFormatterPlatformTest : BasePlatformTestCase() {
         )
         align(source)
         assertEquals(source, myFixture.editor.document.text)
+    }
+
+    fun testSpacesBeforeATrailingCommentAbsorbThePadding() = assertAligned(
+        """
+        package p
+
+        func f() {
+            variable1 = 1 // this is 1
+            var2 = 2      // this is 2
+            v3 := 3       /* three */
+        }
+        """,
+        """
+        package p
+
+        func f() {
+            variable1 = 1 // this is 1
+            var2      = 2 // this is 2
+            v3       := 3 /* three */
+        }
+        """,
+    )
+
+    fun testTooFewSpacesBeforeATrailingCommentHideNothing() = assertAligned(
+        """
+        package p
+
+        func f() {
+            variable1 = 1 // this is 1
+            var2 = 2     // only N spaces
+            v3 = 3 // one space
+        }
+        """,
+        """
+        package p
+
+        func f() {
+            variable1 = 1 // this is 1
+            var2      = 2     // only N spaces
+            v3        = 3 // one space
+        }
+        """,
+    )
+
+    fun testSpacesBeforeATrailingCommentOfAParameter() = assertAligned(
+        """
+        package p
+
+        func f(
+            a int,         // a
+            bbbbbb string, // b
+            c bool,
+        ) {
+        }
+        """,
+        """
+        package p
+
+        func f(
+            a      int,    // a
+            bbbbbb string, // b
+            c      bool,
+        ) {
+        }
+        """,
+    )
+
+    fun testHiddenSpacesSurviveCodeFoldingUpdate() {
+        val source = tabs(
+            """
+            package p
+
+            func f() {
+                variable1 = 1 // this is 1
+                var2 = 2      // this is 2
+            }
+            """,
+        )
+        val expected = source.replace("var2 = 2      //", "var2      = 2 //")
+        assertEquals(expected, align(source))
+        CodeFoldingManager.getInstance(project).updateFoldRegions(myFixture.editor)
+        assertEquals(expected, display())
+        myFixture.editor.foldingModel.runBatchFoldingOperation {
+            myFixture.editor.foldingModel.allFoldRegions.forEach { it.isExpanded = true }
+        }
+        assertEquals(expected, display())
+
+        InlayApplier.clear(myFixture.editor)
+        assertEquals(source, display())
+        assertEquals(emptyList<FoldRegion>(), InlayApplier.hiddenRegions(myFixture.editor))
+    }
+
+    fun testLifecycleHiddenSpacesFollowEdits() {
+        val source = tabs(
+            """
+            package p
+
+            func f() {
+                variable1 = 1 // this is 1
+                var2 = 2      // this is 2
+            }
+            """,
+        )
+        myFixture.configureByText("a.go", source)
+        waitForDisplay(source.replace("var2 = 2      //", "var2      = 2 //"))
+
+        // A shorter longest name needs less padding, so fewer spaces are hidden.
+        WriteCommandAction.runWriteCommandAction(project) {
+            val doc = myFixture.editor.document
+            val at = doc.text.indexOf("variable1")
+            doc.replaceString(at, at + "variable1".length, "var123")
+        }
+        waitForDisplay(source.replace("variable1", "var123").replace("var2 = 2      //", "var2   = 2    //"))
     }
 
     private fun waitForDisplay(expected: String) =

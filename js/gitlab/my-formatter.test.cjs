@@ -76,6 +76,18 @@ const cases = {
     }),
 )`,
 	],
+	'go: spaces before a parameter\'s trailing comment absorb the padding': [
+		`func f(
+    a int,         // a
+    bbbbbb string, // b
+    c bool,
+) {`,
+		`func f(
+    a      int,    // a
+    bbbbbb string, // b
+    c      bool,
+) {`,
+	],
 	'php: closure': [
 		`$f = function (
     int $id,
@@ -254,6 +266,30 @@ cc=3
 local x=1 y
 d =4
 ee=5`,
+	]],
+	'go: spaces before a trailing comment absorb the padding, if there are enough': ['go', [
+		`variable1 = 1 // this is 1
+var2 = 2      // this is 2
+v3 := 3       /* three */
+s = "a  // b" // quoted
+v5 = 5     // only N spaces`,
+		`variable1 = 1 // this is 1
+var2      = 2 // this is 2
+v3       := 3 /* three */
+s         = "a  // b" // quoted
+v5        = 5     // only N spaces`,
+	]],
+	'php: spaces before a trailing comment absorb the padding': ['php', [
+		`$variable1 = 1; // this is 1
+$var2 = 2;      # this is 2`,
+		`$variable1 = 1; // this is 1
+$var2      = 2; # this is 2`,
+	]],
+	'sh: spaces before a trailing comment absorb the padding': ['sh', [
+		`a=1   # one
+bbb=2 # two`,
+		`a  =1 # one
+bbb=2 # two`,
 	]],
 	'other languages are left alone': ['py', [
 		`a = 1

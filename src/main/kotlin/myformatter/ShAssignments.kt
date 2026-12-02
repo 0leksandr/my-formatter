@@ -21,7 +21,7 @@ object ShAssignmentCollector {
             .mapNotNull { a ->
                 val st = statementOf(a) ?: return@mapNotNull null
                 val op = a.plusAssign ?: a.node.findChildByType(ShTypes.ASSIGN)?.psi ?: return@mapNotNull null
-                st to assignmentDecl(document, st.textRange.startOffset, st.textRange.endOffset, op.textRange)
+                st to assignmentDecl(file, document,st.textRange.startOffset, st.textRange.endOffset, op.textRange)
             }
             .groupBy { (st, _) -> st.parent }
             .values

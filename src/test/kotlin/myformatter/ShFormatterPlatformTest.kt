@@ -9,20 +9,7 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
 /** Shell scripts, through the bundled Shell Script plugin; runs in the GoLand sandbox with the Go tests. */
 class ShFormatterPlatformTest : BasePlatformTestCase() {
-    /** Source text with every inlay rendered as that many spaces. */
-    private fun display(editor: Editor = myFixture.editor): String {
-        val inlays = editor.inlayModel
-            .getInlineElementsInRange(0, editor.document.textLength, SpaceRenderer::class.java)
-            .sortedBy { it.offset }
-        val text = editor.document.text
-        val out = StringBuilder()
-        var prev = 0
-        for (inlay in inlays) {
-            out.append(text, prev, inlay.offset).append(" ".repeat(inlay.renderer.cells))
-            prev = inlay.offset
-        }
-        return out.append(text, prev, text.length).toString()
-    }
+    private fun display(editor: Editor = myFixture.editor) = renderedText(editor)
 
     private fun assertAligned(source: String, expected: String) {
         myFixture.configureByText("a.sh", source.trimIndent())
@@ -123,6 +110,19 @@ class ShFormatterPlatformTest : BasePlatformTestCase() {
         b=2; c=3
         dd=4
         e =5
+        """,
+    )
+
+    fun testSpacesBeforeATrailingCommentAbsorbThePadding() = assertAligned(
+        """
+        a=1       # one
+        bbb=2     # two
+        local c=3 # three
+        """,
+        """
+        a      =1 # one
+        bbb    =2 # two
+        local c=3 # three
         """,
     )
 

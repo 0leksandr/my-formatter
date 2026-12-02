@@ -34,6 +34,7 @@ object GoParamCollector {
             alignColumn = alignColumn,
             named = firstName != null && typeStart != null,
             startsLine = doc.getText(TextRange(lineStart, start)).isBlank(),
+            commentGap = trailingCommentGap(d.containingFile, doc, alignLine),
         )
     }
 }

@@ -1,5 +1,7 @@
 package myformatter
 
+import com.intellij.openapi.util.TextRange
+
 /**
  * A declaration (a parameter, an assignment) as plain data. Lines are 0-based document lines.
  * The aligned cell is what members of a group are padded to line up: the type of a Go parameter,
@@ -17,9 +19,11 @@ data class Decl(
     val named: Boolean,
     /** Only whitespace precedes the declaration on its first line. */
     val startsLine: Boolean,
+    /** The spaces between the aligned line's code and its trailing comment, if it has one; see [trailingCommentGap]. */
+    val commentGap: TextRange? = null,
 )
 
-data class Member(val alignOffset: Int, val alignColumn: Int)
+data class Member(val alignOffset: Int, val alignColumn: Int, val commentGap: TextRange? = null)
 
 /**
  * Splits declarations into alignment groups the way gofmt + text/tabwriter treats
@@ -45,7 +49,7 @@ fun groupDecls(decls: List<Decl>): List<List<Member>> {
             return@forEachIndexed
         }
         if (current.isNotEmpty() && d.firstLine != prevLastLine + 1) flush()
-        current += Member(d.alignOffset, d.alignColumn)
+        current += Member(d.alignOffset, d.alignColumn, d.commentGap)
         prevLastLine = d.lastLine
         if (d.lastLine > d.firstLine) flush()
     }

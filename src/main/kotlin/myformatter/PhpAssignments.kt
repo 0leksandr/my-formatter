@@ -16,7 +16,7 @@ object PhpAssignmentCollector {
                 val expr = st.firstChild as? PhpPsiElement
                 if (expr !is AssignmentExpression && expr !is SelfAssignmentExpression) return@mapNotNull null
                 val op = PsiTreeUtil.skipWhitespacesForward(expr.firstChild) ?: return@mapNotNull null
-                st to assignmentDecl(document, st.textRange.startOffset, st.textRange.endOffset, op.textRange)
+                st to assignmentDecl(file, document,st.textRange.startOffset, st.textRange.endOffset, op.textRange)
             }
             .groupBy { (st, _) -> st.parent }
             .values

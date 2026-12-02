@@ -5,20 +5,7 @@ import com.intellij.psi.PsiDocumentManager
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 
 class PhpFormatterPlatformTest : BasePlatformTestCase() {
-    /** Source text with every inlay rendered as that many spaces. */
-    private fun display(editor: Editor = myFixture.editor): String {
-        val inlays = editor.inlayModel
-            .getInlineElementsInRange(0, editor.document.textLength, SpaceRenderer::class.java)
-            .sortedBy { it.offset }
-        val text = editor.document.text
-        val out = StringBuilder()
-        var prev = 0
-        for (inlay in inlays) {
-            out.append(text, prev, inlay.offset).append(" ".repeat(inlay.renderer.cells))
-            prev = inlay.offset
-        }
-        return out.append(text, prev, text.length).toString()
-    }
+    private fun display(editor: Editor = myFixture.editor) = renderedText(editor)
 
     private fun align(source: String): String {
         myFixture.configureByText("a.php", source.trimIndent())
@@ -84,6 +71,29 @@ class PhpFormatterPlatformTest : BasePlatformTestCase() {
 
             ${'$'}c  = 4;
             ${'$'}dd = 5;
+        }
+        """,
+    )
+
+    fun testSpacesBeforeATrailingCommentAbsorbThePadding() = assertAligned(
+        """
+        <?php
+        function f(
+            int ${'$'}id,      // id
+            string ${'$'}name, # name
+        ) {
+            ${'$'}variable1 = 1; // this is 1
+            ${'$'}var2 = 2;      /* this is 2 */
+        }
+        """,
+        """
+        <?php
+        function f(
+            int    ${'$'}id,   // id
+            string ${'$'}name, # name
+        ) {
+            ${'$'}variable1 = 1; // this is 1
+            ${'$'}var2      = 2; /* this is 2 */
         }
         """,
     )

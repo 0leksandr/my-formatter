@@ -13,7 +13,7 @@ const KINDS = [
 		// Go: `func` up to `{`, and interface bodies. A param line is indent, name(s), gap, type.
 		signature: /\bfunc\b[^{]*|\binterface\s*\{[^}]*/g,
 		param: (line) => {
-			const m = /^(\s+)(\w+(?:, \w+)*)( +)(\S.*,)$/.exec(line);
+			const m = /^(\s+)(\w+(?:, \w+)*)( +)(\S.*,)(?: +\/\/.*)?$/.exec(line);
 			return m && { indent: m[1], cell: m[2].length };
 		},
 	},
@@ -82,12 +82,33 @@ function paramPads(lines) {
 	return out;
 }
 
-/** The gaps of every enabled feature; `lang` is the language of the file the lines are from, if known. */
+// A trailing comment (`//`, `/*`, `#`) and the spaces in front of it; quotes before it must be closed.
+const COMMENT = /^((?:[^"'`]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)*?\S)( +)(?:\/\/|\/\*|#)/;
+
+/**
+ * Keeps trailing comments in their column: where a gap grows by k and the line's comment has at least k + 1 spaces in
+ * front, k of them are removed.
+ */
+function commentPads(lines, padded) {
+	return padded.flatMap((p) => {
+		const line = lines[p.line];
+		const grow = p.n - /^ */.exec(line.slice(p.at))[0].length;
+		const m = COMMENT.exec(line);
+		if (grow <= 0 || !m || m[1].length <= p.at || m[2].length <= grow) return [];
+		return [{ line: p.line, at: m[1].length, n: m[2].length - grow }];
+	});
+}
+
+/**
+ * The gaps of every enabled feature; `lang` is the language of the file the lines are from, if known. Gaps on one line
+ * come right to left, so that applying them in order leaves the columns of the next one in place.
+ */
 function pads(lines, lang, features = FEATURES) {
-	return [
+	const padded = [
 		...(features.parameters ? paramPads(lines) : []),
 		...(features.assignments && ASSIGN_LANGS.includes(lang) ? assignPads(lines, lang) : []),
 	];
+	return [...padded, ...commentPads(lines, padded)].sort((a, b) => a.line - b.line || b.at - a.at);
 }
 
 if (typeof module !== 'undefined') module.exports = { pads };

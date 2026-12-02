@@ -79,13 +79,7 @@ class EditorFormatter private constructor(private val editor: Editor) : Disposab
         if (editor.editorKind == EditorKind.DIFF) LanguageSupport.forFileType((editor as? EditorEx)?.virtualFile?.fileType) else null
 
     override fun dispose() {
-        if (!editor.isDisposed) {
-            val model = editor.inlayModel
-            model.execute(true) {
-                model.getInlineElementsInRange(0, editor.document.textLength, SpaceRenderer::class.java)
-                    .forEach(Disposer::dispose)
-            }
-        }
+        if (!editor.isDisposed) InlayApplier.clear(editor)
     }
 
     companion object {

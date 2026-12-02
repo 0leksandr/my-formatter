@@ -28,6 +28,7 @@ object PhpParamCollector {
             alignColumn = nameOffset - doc.getLineStartOffset(nameLine),
             named = nameStart != null,
             startsLine = doc.getText(TextRange(doc.getLineStartOffset(firstLine), start)).isBlank(),
+            commentGap = trailingCommentGap(p.containingFile, doc, nameLine),
         )
     }
 }

@@ -26,6 +26,6 @@ object GoAssignmentCollector {
 
     private fun toDecl(a: Assignment, doc: Document): Decl {
         val range = a.statement.textRange
-        return assignmentDecl(doc, range.startOffset, range.endOffset, a.op.textRange)
+        return assignmentDecl(a.statement.containingFile, doc, range.startOffset, range.endOffset, a.op.textRange)
     }
 }
