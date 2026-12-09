@@ -70,3 +70,7 @@ Pushing a `vX.Y.Z` tag runs `.github/workflows/release.yml`: the userscript test
 ## Diff viewers
 
 Side-by-side diff viewers are supported (see `Lifecycle.kt` above). The unified viewer is deliberately not: its document interleaves both versions, so it isn't valid Go or PHP and PSI collection would be wrong. Don't attempt it.
+
+## Fold previews
+
+Editor fragment hints (the preview shown when hovering a collapsed fold, and similar hints painted by `EditorFragmentComponent`) turn folding off while painting. The hidden-space fold regions then show their spaces while the padding inlays stay, so a padded line's trailing comment appears shifted right by the padding. This is a known, accepted limitation: only fold regions can remove text from the view (inlays only add width; custom fold regions, highlighter renderers and the rest either are folds too or don't change layout), and the platform toggles folding without an event.
