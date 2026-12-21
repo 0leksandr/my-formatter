@@ -23,7 +23,8 @@ data class Decl(
     val commentGap: TextRange? = null,
 )
 
-data class Member(val alignOffset: Int, val alignColumn: Int, val commentGap: TextRange? = null)
+/** One aligned cell of a group. [line] is the cell's document line: padding of an earlier cell on it shifts this one. */
+data class Member(val line: Int, val alignOffset: Int, val alignColumn: Int, val commentGap: TextRange? = null)
 
 /**
  * Splits declarations into alignment groups the way gofmt + text/tabwriter treats
@@ -49,7 +50,7 @@ fun groupDecls(decls: List<Decl>): List<List<Member>> {
             return@forEachIndexed
         }
         if (current.isNotEmpty() && d.firstLine != prevLastLine + 1) flush()
-        current += Member(d.alignOffset, d.alignColumn, d.commentGap)
+        current += Member(d.alignLine, d.alignOffset, d.alignColumn, d.commentGap)
         prevLastLine = d.lastLine
         if (d.lastLine > d.firstLine) flush()
     }

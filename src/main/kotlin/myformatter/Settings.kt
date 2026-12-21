@@ -39,7 +39,7 @@ class FormatterConfigurable : BoundConfigurable("My Formatter") {
         return panel {
             row {
                 checkBox("Align parameters")
-                    .comment("Go: the type column. PHP: the <code>\$name</code> column.")
+                    .comment("Go: the type column. PHP: the <code>\$name</code> column, also of class properties, and the values of named arguments.")
                     .bindSelected(settings::alignParameters)
             }
             row {

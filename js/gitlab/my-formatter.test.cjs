@@ -285,6 +285,80 @@ $var2 = 2;      # this is 2`,
 		`$variable1 = 1; // this is 1
 $var2      = 2; # this is 2`,
 	]],
+	'php: class properties align the name and the default': ['php', [
+		`class A {
+    private ?SpanInterface $span = null;
+    private ?ScopeInterface $scope = null;
+    public int $id;
+    protected static array $items = [];
+}`,
+		`class A {
+    private ?SpanInterface  $span  = null;
+    private ?ScopeInterface $scope = null;
+    public int              $id;
+    protected static array  $items = [];
+}`,
+	]],
+	'php: both property gaps come out of the spaces before a trailing comment': ['php', [
+		`    private int $a = 1;            // a
+    private string $bbbb = 'b'; // b`,
+		`    private int    $a    = 1;      // a
+    private string $bbbb = 'b'; // b`,
+	]],
+	'php: constants and multi-property lines are not properties': ['php', [
+		`    const A = 1;
+    public const BBB = 2;
+    private $x, $y;
+    private int $zzz;`,
+		`    const A = 1;
+    public const BBB = 2;
+    private $x, $y;
+    private int $zzz;`,
+	]],
+	'php: named arguments align the value': ['php', [
+		`$t = (new Factory())->create(
+    endpoint: rtrim($this->endpoint, '/'),
+    contentType: ContentTypes::JSON,
+    timeout: 0.5,      // seconds
+    maxRetries: 0,
+);`,
+		`$t = (new Factory())->create(
+    endpoint:    rtrim($this->endpoint, '/'),
+    contentType: ContentTypes::JSON,
+    timeout:     0.5,  // seconds
+    maxRetries:  0,
+);`,
+	]],
+	'php: positional arguments, multi-line values and statements end the run': ['php', [
+		`f(
+    $first,
+    a: 1,
+    bbb: 2,
+    $positional,
+    cc: [
+        'k' => 1,
+    ],
+    dddd: 4,
+    e: 5,
+);
+Foo::bar();
+default: return;
+g(x: 1, yyy: 2);`,
+		`f(
+    $first,
+    a:   1,
+    bbb: 2,
+    $positional,
+    cc: [
+        'k' => 1,
+    ],
+    dddd: 4,
+    e:    5,
+);
+Foo::bar();
+default: return;
+g(x: 1, yyy: 2);`,
+	]],
 	'sh: spaces before a trailing comment absorb the padding': ['sh', [
 		`a=1   # one
 bbb=2 # two`,
@@ -339,4 +413,17 @@ const features = {
 for (const [name, [flags, expected]] of Object.entries(features)) {
 	assert.strictEqual(render(both, 'go', flags), expected, name);
 	console.log('ok - features:', name);
+}
+
+const properties = `    private int $a = 1;
+    private string $bbbb = 2;`;
+const propertyFeatures = {
+	'parameters only': [{ parameters: true, assignments: false }, `    private int    $a = 1;
+    private string $bbbb = 2;`],
+	'assignments only': [{ parameters: false, assignments: true }, `    private int $a       = 1;
+    private string $bbbb = 2;`],
+};
+for (const [name, [flags, expected]] of Object.entries(propertyFeatures)) {
+	assert.strictEqual(render(properties, 'php', flags), expected, name);
+	console.log('ok - property features:', name);
 }

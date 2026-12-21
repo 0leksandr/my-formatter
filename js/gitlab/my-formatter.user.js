@@ -58,6 +58,81 @@ function assignPads(lines, lang) {
 	return out;
 }
 
+// A PHP class property line: indent, modifiers and type (starting with a modifier, so not `const`), gap, `$name`, the gap
+// before the default's `=` and the `=`, if there is a default. One property per line: `private $a, $b;` does not match.
+const PROPERTY = /^(\s+)((?:public|protected|private|var|static|readonly|final|abstract)\b[^$=;]*?)( +)(\$\w+)( *)(?:(=)(?![=>]).*?)?;\s*(?:(?:\/\/|#|\/\*).*)?$/;
+
+/**
+ * For consecutive same-indent PHP property lines, the `$name` column (a parameters feature) and the default's `=` (an
+ * assignments feature): [{line, at, n}] like `pads`. The `=` is measured as if the names were already aligned.
+ */
+function propertyPads(lines, features) {
+	const out = [];
+	let run = [];
+	const flush = () => {
+		const widestPrefix = Math.max(0, ...run.map((r) => r.prefix.length));
+		if (features.parameters) {
+			for (const r of run) out.push({ line: r.line, at: r.indent.length + r.prefix.length, n: widestPrefix - r.prefix.length + 1 });
+		}
+		if (features.assignments) {
+			let defaults = [];
+			const flushDefaults = () => {
+				const w = Math.max(0, ...defaults.map((r) => r.cell));
+				for (const r of defaults) out.push({ line: r.line, at: r.indent.length + r.prefix.length + r.gap.length + r.name.length, n: w - r.cell + 1 });
+				defaults = [];
+			};
+			for (const r of run) {
+				if (!r.op) { flushDefaults(); continue; }
+				const nameColumn = features.parameters ? widestPrefix + 1 : r.prefix.length + r.gap.length;
+				defaults.push({ ...r, cell: nameColumn + r.name.length + r.op.length });
+			}
+			flushDefaults();
+		}
+		run = [];
+	};
+	lines.forEach((l, line) => {
+		const m = PROPERTY.exec(l);
+		if (!m || (run.length && run[0].indent !== m[1])) flush();
+		if (m) run.push({ line, indent: m[1], prefix: m[2], gap: m[3], name: m[4], op: m[6] });
+	});
+	flush();
+	return out;
+}
+
+// A PHP named argument line: indent, `name:` (not `::` or `default:`), gap, the value. A line ending with `;` is a
+// statement (`default: return;`), not an argument.
+const NAMED_ARG = /^(\s+)(?!default:)([A-Za-z_]\w*:)(?!:)( *)(\S(?:.*[^;\s])?)\s*$/;
+
+/** The brackets [line] opens but does not close, outside strings: a value that goes on to the next lines. */
+const openBrackets = (line) => {
+	let depth = 0;
+	for (const c of line.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '')) depth += '([{'.includes(c) ? 1 : ')]}'.includes(c) ? -1 : 0;
+	return depth;
+};
+
+/**
+ * For consecutive same-indent PHP named argument lines, the value column (a parameters feature): [{line, at, n}] like
+ * `pads`. As in the plugin, the first line of a multi-line value joins the run and the next argument starts a new one.
+ */
+function namedArgPads(lines) {
+	const out = [];
+	let run = [];
+	const flush = () => {
+		const w = Math.max(0, ...run.map((r) => r.name.length));
+		for (const r of run) out.push({ line: r.line, at: r.indent.length + r.name.length, n: w - r.name.length + 1 });
+		run = [];
+	};
+	lines.forEach((l, line) => {
+		const m = NAMED_ARG.exec(l);
+		if (!m || (run.length && run[0].indent !== m[1])) flush();
+		if (!m) return;
+		run.push({ line, indent: m[1], name: m[2] });
+		if (openBrackets(m[4]) > 0) flush();
+	});
+	flush();
+	return out;
+}
+
 /** For consecutive same-indent param lines: [{line, at, n}] = set the gap at column `at` to `n` spaces. */
 function paramPads(lines) {
 	const text = lines.join('\n');
@@ -86,16 +161,20 @@ function paramPads(lines) {
 const COMMENT = /^((?:[^"'`]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)*?\S)( +)(?:\/\/|\/\*|#)/;
 
 /**
- * Keeps trailing comments in their column: where a gap grows by k and the line's comment has at least k + 1 spaces in
- * front, k of them are removed.
+ * Keeps trailing comments in their column: where the gaps before a line's comment grow by k in all (a PHP property has
+ * two) and the comment has at least k + 1 spaces in front, k of them are removed.
  */
 function commentPads(lines, padded) {
-	return padded.flatMap((p) => {
+	const growthPerLine = new Map();
+	for (const p of padded) {
 		const line = lines[p.line];
-		const grow = p.n - /^ */.exec(line.slice(p.at))[0].length;
 		const m = COMMENT.exec(line);
-		if (grow <= 0 || !m || m[1].length <= p.at || m[2].length <= grow) return [];
-		return [{ line: p.line, at: m[1].length, n: m[2].length - grow }];
+		if (!m || m[1].length <= p.at) continue;
+		growthPerLine.set(p.line, (growthPerLine.get(p.line) ?? 0) + p.n - /^ */.exec(line.slice(p.at))[0].length);
+	}
+	return [...growthPerLine].flatMap(([line, grow]) => {
+		const m = COMMENT.exec(lines[line]);
+		return grow > 0 && m[2].length > grow ? [{ line, at: m[1].length, n: m[2].length - grow }] : [];
 	});
 }
 
@@ -107,6 +186,8 @@ function pads(lines, lang, features = FEATURES) {
 	const padded = [
 		...(features.parameters ? paramPads(lines) : []),
 		...(features.assignments && ASSIGN_LANGS.includes(lang) ? assignPads(lines, lang) : []),
+		...(lang === 'php' ? propertyPads(lines, features) : []),
+		...(features.parameters && lang === 'php' ? namedArgPads(lines) : []),
 	];
 	return [...padded, ...commentPads(lines, padded)].sort((a, b) => a.line - b.line || b.at - a.at);
 }
